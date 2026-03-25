@@ -1,0 +1,53 @@
+name: Batch 1
+
+on:
+  schedule:
+    - cron: '0 6 * * *'   # daily at 06:00 UTC
+  workflow_dispatch:
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - folder: cb_fom_aseel_to_joorry
+            module: cb_fom_aseel_to_joorry
+          - folder: cb_from_39-seasons_to_asal
+            module: cb_from_39_seasons_to_asal
+          - folder: cb_from_alanoud_to_um-touli
+            module: cb_from_alanoud_to_um_touli
+          - folder: cb_from_aljuhara_to_alanood
+            module: cb_from_aljuhara_to_alanood
+          - folder: cb_from_anfal_to_eman
+            module: cb_from_anfal_to_eman
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install Playwright browsers
+        run: |
+          playwright install chromium
+          playwright install-deps chromium
+
+      - name: Create module alias for hyphenated folders
+        if: matrix.folder != matrix.module
+        run: ln -s "${{ matrix.folder }}" "${{ matrix.module }}"
+
+      - name: Run scraper
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
+        run: python -m ${{ matrix.module }}.main

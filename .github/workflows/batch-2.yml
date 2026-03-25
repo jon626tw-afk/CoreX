@@ -1,0 +1,52 @@
+name: Batch 2
+
+on:
+  workflow_run:
+    workflows: ["Batch 1"]
+    types: [completed]
+  workflow_dispatch:
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - folder: cb_from_areej_to_aseel
+            module: cb_from_areej_to_aseel
+          - folder: cb_from_asala_to_fouzeyah
+            module: cb_from_asala_to_fouzeyah
+          - folder: cb_from_awadhi_to_angham
+            module: cb_from_awadhi_to_angham
+          - folder: cb_from_brigh_to_bent
+            module: cb_from_brigh_to_bent
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install Playwright browsers
+        run: |
+          playwright install chromium
+          playwright install-deps chromium
+
+      - name: Create module alias for hyphenated folders
+        if: matrix.folder != matrix.module
+        run: ln -s "${{ matrix.folder }}" "${{ matrix.module }}"
+
+      - name: Run scraper
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
+        run: python -m ${{ matrix.module }}.main
